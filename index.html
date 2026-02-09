@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SMU INFINITE ART - UNIQUE GENERATOR</title>
+    <style>
+        :root { --accent: #00ff95; --bg: #05070a; --btn: #1a1f26; --txt: #e6edf3; }
+        body { background: var(--bg); color: var(--txt); font-family: sans-serif; text-align: center; padding: 15px; margin: 0; display: flex; flex-direction: column; align-items: center; }
+        .container { width: 100%; max-width: 500px; }
+        textarea { width: 100%; height: 60px; padding: 12px; margin-bottom: 12px; border: 1px solid #3b434e; border-radius: 8px; background: #161b22; color: #fff; box-sizing: border-box; }
+        .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; margin-bottom: 15px; }
+        button, .upload-label { padding: 16px; font-weight: bold; border-radius: 10px; border: none; cursor: pointer; color: #fff; background: var(--btn); font-size: 0.85rem; }
+        #genBtn { background: #238636; grid-column: span 2; }
+        #saveBtn { background: #8957e5; }
+        .upload-label { background: #d29922; display: flex; align-items: center; justify-content: center; }
+        canvas { width: 100%; border: 2px solid #30363d; border-radius: 15px; background: #000; }
+        #status { color: var(--accent); margin-top: 15px; font-size: 0.8rem; font-weight: bold; text-transform: uppercase; }
+        input[type="file"] { display: none; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>SMU UNIQUE MANDALA</h1>
+        <textarea id="tInput" placeholder="Tu mensaje secreto aquí..."></textarea>
+        <div class="controls">
+            <button id="genBtn">GENERAR PIEZA ÚNICA SMU</button>
+            <button id="saveBtn" disabled>GUARDAR PNG</button>
+            <label for="fInput" class="upload-label">CARGAR Y DECODIFICAR</label>
+            <input type="file" id="fInput" accept="image/png">
+        </div>
+        <canvas id="canvas" width="600" height="600"></canvas>
+        <div id="status">SISTEMA LISTO</div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d', { alpha: false });
+        const tInput = document.getElementById('tInput');
+        const genBtn = document.getElementById('genBtn');
+        const saveBtn = document.getElementById('saveBtn');
+        const fInput = document.getElementById('fInput');
+        const status = document.getElementById('status');
+
+        genBtn.onclick = () => {
+            if(!tInput.value) return status.textContent = "ESCRIBE UN MENSAJE";
+            status.textContent = "CREANDO ARTE IRREPETIBLE...";
+            
+            requestAnimationFrame(() => {
+                const dataArray = Array.from(tInput.value).map(c => c.charCodeAt(0));
+                // Inyectamos el tiempo actual para asegurar aleatoriedad total
+                const timeSeed = Date.now();
+                drawUniqueSMU(dataArray, timeSeed);
+                saveBtn.disabled = false;
+                status.textContent = "MANDALA ÚNICO GENERADO";
+            });
+        };
+
+        function drawUniqueSMU(textData, seed) {
+            const size = 600;
+            const imgData = ctx.createImageData(size, size);
+            const d = imgData.data;
+            
+            // Variaciones infinitas basadas en el tiempo (milisegundos)
+            const cx = -0.7 + (seed % 100) / 500;
+            const cy = 0.27 + (seed % 150) / 1000;
+            const colorShift = seed % 360;
+
+            for (let i = 0; i < size * size; i++) {
+                const p = i * 4;
+                const x = i % size;
+                const y = Math.floor(i / size);
+
+                // ZONA DE DATOS SMU (Seguridad inalterable)
+                if (x < 40 && y < 40) {
+                    const idx = y * 40 + x;
+                    if (idx < textData.length) {
+                        d[p] = 155; d[p+1] = textData[idx]; d[p+2] = 255 - textData[idx]; d[p+3] = 255;
+                        continue;
+                    }
+                }
+
+                // MOTOR FRACTAL DINÁMICO
+                let zx = 1.5 * (x - 300) / 300;
+                let zy = (y - 300) / 300;
+                let iter = 0;
+                while (zx * zx + zy * zy < 4 && iter < 40) {
+                    let tmp = zx * zx - zy * zy + cx;
+                    zy = 2 * zx * zy + cy; zx = tmp; iter++;
+                }
+
+                // COLORES QUE VARÍAN SIEMPRE
+                if (iter === 40) {
+                    d[p] = d[p+1] = d[p+2] = 0;
+                } else {
+                    d[p] = (iter * 12 + colorShift) % 255;
+                    d[p+1] = (iter * 18 + colorShift / 2) % 255;
+                    d[p+2] = (iter * 24 + colorShift / 3) % 255;
+                }
+                d[p+3] = 255;
+            }
+            ctx.putImageData(imgData, 0, 0);
+        }
+
+        saveBtn.onclick = () => {
+            const link = document.createElement('a');
+            link.download = `SMU_UNIQUE_${Date.now()}.png`;
+            link.href = canvas.toDataURL();
+            link.click();
+        };
+
+        fInput.onchange = (e) => {
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const img = new Image();
+                img.onload = () => {
+                    ctx.drawImage(img, 0, 0);
+                    const d = ctx.getImageData(0,0,600,600).data;
+                    let res = "";
+                    for(let i=0; i<1600; i++) {
+                        if(d[i*4] === 155) res += String.fromCharCode(d[i*4+1]);
+                    }
+                    tInput.value = res;
+                    status.textContent = "DECODIFICACIÓN EXITOSA";
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(e.target.files[0]);
+        };
+    </script>
+</body>
+</html>
